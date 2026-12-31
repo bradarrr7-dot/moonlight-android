@@ -111,6 +111,7 @@ public class MenuActivity extends Activity {
         Pixel.agregar(columna, estado);
         Pixel.agregar(columna, new Pixel.Boton(this, "JUGAR", this::jugar));
         Pixel.agregar(columna, new Pixel.Boton(this, "VINCULAR PC", this::pedirCodigo));
+        Pixel.agregar(columna, new Pixel.Boton(this, "DIRECCION DE AFUERA", this::pedirDireccion));
         Pixel.agregar(columna, new Pixel.Boton(this, "BOTONES DEL MANDO",
                 () -> startActivity(new Intent(this, MandoActivity.class))));
         botonTactil = new Pixel.Boton(this, "", () -> {
@@ -185,6 +186,30 @@ public class MenuActivity extends Activity {
                     String codigo = campo.getText().toString();
                     if (codigo.length() == 5) enSegundoPlano(() -> vincular(codigo));
                     else avisar("Son 5 números.");
+                }).show();
+    }
+
+    /** Direccion de Tailscale de la PC, para cargarla a mano estando fuera de casa. */
+    private void pedirDireccion() {
+        EditText campo = new EditText(this);
+        campo.setInputType(InputType.TYPE_CLASS_PHONE);
+        campo.setHint("100.x.x.x");
+        String actual = prefs.getString("ts", "-");
+        if (!actual.equals("-")) campo.setText(actual);
+        campo.setGravity(Gravity.CENTER);
+        campo.setTextSize(26);
+        new AlertDialog.Builder(this)
+                .setTitle("Direccion de Tailscale de la PC")
+                .setView(campo)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Guardar", (d, w) -> {
+                    String ip = campo.getText().toString().trim();
+                    if (!ip.matches("100(\\.\\d{1,3}){3}")) {
+                        avisar("Tiene que ser una direccion como 100.x.x.x");
+                        return;
+                    }
+                    prefs.edit().putString("ts", ip).apply();
+                    avisar("Guardada. Con Tailscale activado, toca JUGAR.");
                 }).show();
     }
 
