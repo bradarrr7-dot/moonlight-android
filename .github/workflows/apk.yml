@@ -1,0 +1,42 @@
+name: APK Conector Juegos
+on:
+  push:
+    branches: [conector-juegos]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      # Misma firma entre compilaciones, para poder actualizar sin desinstalar
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: firma-debug-v1
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.0.12077973" > /dev/null
+      - name: Compilar
+        run: ./gradlew assembleNonRoot_gameDebug --no-daemon --stacktrace
+      - name: Publicar APK en la rama apk
+        run: |
+          mkdir salida
+          cp app/build/outputs/apk/nonRoot_game/debug/*arm64-v8a*.apk salida/ConectorJuegos.apk
+          cd salida
+          git init -q -b apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ConectorJuegos.apk
+          git commit -qm "APK de ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" apk

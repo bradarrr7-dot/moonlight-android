@@ -133,9 +133,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
 
+    private final MandoPC mandoPC;
+
     public ControllerHandler(Activity activityContext, NvConnection conn, GameGestures gestures, PreferenceConfiguration prefConfig) {
         this.activityContext = activityContext;
         this.conn = conn;
+        this.mandoPC = new MandoPC(activityContext, conn);
         this.gestures = gestures;
         this.prefConfig = prefConfig;
         this.deviceVibrator = (Vibrator) activityContext.getSystemService(Context.VIBRATOR_SERVICE);
@@ -269,6 +272,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     public void stop() {
+        mandoPC.soltar();
         if (stopped) {
             return;
         }
@@ -1264,6 +1268,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             leftStickY |= maxByMagnitude(leftStickY, defaultContext.leftStickY);
             rightStickX |= maxByMagnitude(rightStickX, defaultContext.rightStickX);
             rightStickY |= maxByMagnitude(rightStickY, defaultContext.rightStickY);
+        }
+
+        if (!originalContext.mouseEmulationActive && mandoPC.activo()) {
+            mandoPC.aplicar(inputMap, leftTrigger & 0xFF, rightTrigger & 0xFF,
+                    leftStickX, leftStickY, rightStickX, rightStickY);
+            return;
         }
 
         if (originalContext.mouseEmulationActive) {
