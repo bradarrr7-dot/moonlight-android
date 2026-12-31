@@ -148,10 +148,16 @@ namespace ConectorJuegos
             }
         }
 
+        public static string Probar(string usuario, string clave)
+        {
+            try { Pedir("GET", null, usuario, clave); return null; }
+            catch (Exception e) { return e.Message; }
+        }
+
         // Espera a que aparezca el pedido del celular y escribe el PIN. Devuelve null si salió bien.
         public static string Autorizar(string ipCelular, string pin, string usuario, string clave)
         {
-            if (usuario == "" || clave == "") return "Falta guardar el usuario y la clave de Sunshine en la app de PC.";
+            if (usuario == "" || clave == "") return "Falta tocar 'Preparar Sunshine' en la app de PC.";
             JavaScriptSerializer js = new JavaScriptSerializer();
             string ultimo = "Sunshine no mostró el pedido de vinculación.";
             for (int intento = 0; intento < 25; intento++)
@@ -314,7 +320,6 @@ namespace ConectorJuegos
         readonly Servidor servidor = new Servidor();
         Label codigo, estado, aviso;
         Button despierta;
-        TextBox usuario, clave;
         NotifyIcon icono;
         volatile string usuarioActual, claveActual;
 
@@ -363,18 +368,9 @@ namespace ConectorJuegos
             Boton("Acceso directo", 20, 328, 205, delegate { AccesoDirecto(); });
             Boton("Bajar Tailscale (fuera de casa)", 235, 328, 205, delegate { Process.Start("https://tailscale.com/download/windows"); });
 
-            Texto("Usuario y clave de Sunshine (solo la primera vez)", 372, 22, 9, Color.White);
-            usuario = Campo(20, 398, false);
-            clave = Campo(166, 398, true);
-            usuario.Text = usuarioActual = Datos.Leer("usuario");
-            clave.Text = claveActual = Datos.LeerSecreto("clave");
-            Boton("Guardar", 312, 393, 128, delegate
-            {
-                Datos.Guardar("usuario", usuario.Text);
-                Datos.GuardarSecreto("clave", clave.Text);
-                usuarioActual = usuario.Text; claveActual = clave.Text;
-                Avisar("Guardado en esta PC (cifrado).");
-            });
+            usuarioActual = Datos.Leer("usuario");
+            claveActual = Datos.LeerSecreto("clave");
+            Boton("Preparar Sunshine (una sola vez)", 20, 386, 420, delegate { PrepararSunshine(); });
             Boton("Cerrar del todo (la tapa vuelve a lo normal)", 20, 444, 420, delegate { Close(); });
 
             icono = new NotifyIcon();
@@ -382,15 +378,6 @@ namespace ConectorJuegos
             icono.DoubleClick += delegate { Show(); WindowState = FormWindowState.Normal; Activate(); icono.Visible = false; };
             Resize += delegate { if (WindowState == FormWindowState.Minimized) { Hide(); icono.Visible = true; } };
             FormClosed += delegate { icono.Visible = false; Energia.Despierta(false); Energia.RestaurarTapa(); };
-        }
-
-        TextBox Campo(int x, int y, bool oculto)
-        {
-            TextBox t = new TextBox();
-            t.SetBounds(x, y, 136, 28); t.UseSystemPasswordChar = oculto;
-            t.Font = new Font("Consolas", 11);
-            Controls.Add(t);
-            return t;
         }
 
         // La usan la prueba y la captura, sin tocar la energía ni abrir nada.
@@ -405,6 +392,7 @@ namespace ConectorJuegos
             if (!real) { Refrescar(); return; }
             try { servidor.Iniciar(); }
             catch (SocketException e) { Avisar("No pude abrir el puerto " + Servidor.Puerto + ": " + e.Message); }
+            if (claveActual == "" && File.Exists(RutaSunshine())) Avisar("Falta un paso: tocá 'Preparar Sunshine'.");
             if (!Energia.TapaNoSuspende()) Avisar("No pude cambiar lo de la tapa. No la cierres sin revisar.");
             AbrirSunshine();
             AbrirTLauncher();
@@ -413,6 +401,51 @@ namespace ConectorJuegos
             t.Interval = 5000;
             t.Tick += delegate { Refrescar(); };
             t.Start();
+        }
+
+        static string RutaSunshine()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Sunshine", "sunshine.exe");
+        }
+
+        // Sunshine pide un usuario y clave locales. La app los inventa y los guarda: nadie tiene que escribirlos.
+        void PrepararSunshine()
+        {
+            string exe = RutaSunshine();
+            if (!File.Exists(exe)) { Avisar("Sunshine no está instalado."); return; }
+            if (MessageBox.Show(this, "Voy a configurar Sunshine para que funcione solo. Windows va a pedir permiso.\n\n"
+                + "Si ya tenías un usuario en Sunshine, se reemplaza.", "Preparar Sunshine", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+            byte[] azar = new byte[16];
+            RandomNumberGenerator.Create().GetBytes(azar);
+            string nueva = BitConverter.ToString(azar).Replace("-", "");
+            try
+            {
+                ProcessStartInfo i = new ProcessStartInfo("cmd.exe",
+                    "/c cd /d \"" + Path.GetDirectoryName(exe) + "\" && sunshine.exe --creds conector " + nueva
+                    + " && (net stop SunshineService & net start SunshineService)");
+                i.Verb = "runas";
+                i.UseShellExecute = true;
+                i.WindowStyle = ProcessWindowStyle.Hidden;
+                Process p = Process.Start(i);
+                Avisar("Preparando Sunshine...");
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    p.WaitForExit(60000);
+                    string error = "";
+                    for (int n = 0; n < 15 && error != null; n++)
+                    {
+                        Thread.Sleep(1000);
+                        error = Sunshine.Probar("conector", nueva);
+                    }
+                    if (error != null) { Avisar("No quedó listo: " + error); return; }
+                    Datos.Guardar("usuario", "conector");
+                    Datos.GuardarSecreto("clave", nueva);
+                    usuarioActual = "conector";
+                    claveActual = nueva;
+                    Avisar("Sunshine listo. No tenés que escribir nada.");
+                });
+            }
+            catch (System.ComponentModel.Win32Exception) { Avisar("No se dio el permiso de Windows."); }
         }
 
         void EnVentana(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
