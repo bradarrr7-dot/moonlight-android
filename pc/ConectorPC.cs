@@ -55,6 +55,8 @@ namespace ConectorJuegos
         [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr raiz, out IntPtr esquema);
         [DllImport("powrprof.dll")] static extern uint PowerReadACValueIndex(IntPtr raiz, ref Guid esquema, ref Guid grupo, ref Guid ajuste, out uint valor);
         [DllImport("powrprof.dll")] static extern uint PowerWriteACValueIndex(IntPtr raiz, ref Guid esquema, ref Guid grupo, ref Guid ajuste, uint valor);
+        [DllImport("powrprof.dll")] static extern uint PowerReadDCValueIndex(IntPtr raiz, ref Guid esquema, ref Guid grupo, ref Guid ajuste, out uint valor);
+        [DllImport("powrprof.dll")] static extern uint PowerWriteDCValueIndex(IntPtr raiz, ref Guid esquema, ref Guid grupo, ref Guid ajuste, uint valor);
         [DllImport("powrprof.dll")] static extern uint PowerSetActiveScheme(IntPtr raiz, ref Guid esquema);
         [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
 
@@ -76,26 +78,31 @@ namespace ConectorJuegos
             return g;
         }
 
-        static bool Escribir(Guid esquema, uint valor)
+        static bool Escribir(Guid esquema, uint corriente, uint bateria)
         {
-            if (PowerWriteACValueIndex(IntPtr.Zero, ref esquema, ref botones, ref tapa, valor) != 0) return false;
+            if (PowerWriteACValueIndex(IntPtr.Zero, ref esquema, ref botones, ref tapa, corriente) != 0) return false;
+            if (PowerWriteDCValueIndex(IntPtr.Zero, ref esquema, ref botones, ref tapa, bateria) != 0) return false;
             return PowerSetActiveScheme(IntPtr.Zero, ref esquema) == 0;
         }
 
-        // Guarda el valor original en disco, para devolverlo aunque la app se cierre mal.
+        // Guarda los valores originales (enchufada y batería) en disco, para devolverlos aunque la app se cierre mal.
         public static bool TapaNoSuspende()
         {
             Guid e = Activo();
-            uint antes;
-            if (e == Guid.Empty || PowerReadACValueIndex(IntPtr.Zero, ref e, ref botones, ref tapa, out antes) != 0) return false;
-            if (Datos.Leer("tapa") == "") Datos.Guardar("tapa", e + "|" + antes);
-            return Escribir(e, 0);
+            uint corriente, bateria;
+            if (e == Guid.Empty || PowerReadACValueIndex(IntPtr.Zero, ref e, ref botones, ref tapa, out corriente) != 0
+                || PowerReadDCValueIndex(IntPtr.Zero, ref e, ref botones, ref tapa, out bateria) != 0) return false;
+            string[] p = Datos.Leer("tapa").Split('|');
+            if (p.Length < 2) Datos.Guardar("tapa", e + "|" + corriente + "|" + bateria);
+            // La versión anterior solo guardaba el valor enchufada: la batería todavía no se había tocado.
+            else if (p.Length == 2) Datos.Guardar("tapa", p[0] + "|" + p[1] + "|" + bateria);
+            return Escribir(e, 0, 0);
         }
 
         public static void RestaurarTapa()
         {
             string[] p = Datos.Leer("tapa").Split('|');
-            if (p.Length == 2 && Escribir(new Guid(p[0]), uint.Parse(p[1]))) Datos.Borrar("tapa");
+            if (p.Length == 3 && Escribir(new Guid(p[0]), uint.Parse(p[1]), uint.Parse(p[2]))) Datos.Borrar("tapa");
         }
     }
 
