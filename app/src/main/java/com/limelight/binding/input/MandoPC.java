@@ -59,7 +59,6 @@ public class MandoPC {
 
     public MandoPC(Context context, NvConnection conn) {
         this.conn = conn;
-        com.limelight.conector.Chat.reiniciar();
         this.prefs = context.getSharedPreferences("mando_pc", Context.MODE_PRIVATE);
     }
 
@@ -138,7 +137,6 @@ public class MandoPC {
             if (abajo) handler.post(() -> com.limelight.conector.Chat.alternar(conn));
             return;
         }
-        if (codigo == 0x1B && abajo) handler.post(() -> com.limelight.conector.Chat.cerrar(conn));
         if (codigo == -10 || codigo == -11) {
             if (abajo) conn.sendMouseScroll((byte) (codigo == -10 ? 1 : -1));
         } else if (codigo < 0) {

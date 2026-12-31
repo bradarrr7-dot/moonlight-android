@@ -49,6 +49,79 @@ namespace ConectorJuegos
     }
 
     // Mantener la PC despierta y que no se suspenda al cerrar la tapa.
+    // El celular manda F24 para abrir o cerrar el teclado tactil. Enter y Esc lo cierran solos.
+    static class Teclado
+    {
+        const int WM_KEYDOWN = 0x100, WM_SYSKEYDOWN = 0x104, ENTER = 0x0D, ESC = 0x1B, F24 = 0x87;
+        delegate IntPtr Gancho(int codigo, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Gancho g, IntPtr modulo, uint hilo);
+        [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int codigo, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string nombre);
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint codigo, uint tipo);
+        static Gancho gancho;               // hay que conservar la referencia
+        static DateTime ultimo;
+
+        public static void Iniciar()
+        {
+            gancho = Tecla;
+            SetWindowsHookEx(13, gancho, GetModuleHandle(null), 0);
+        }
+
+        static bool Abierto() { return Process.GetProcessesByName("osk").Length > 0; }
+
+        static IntPtr Tecla(int codigo, IntPtr w, IntPtr l)
+        {
+            if (codigo >= 0)
+            {
+                int vk = Marshal.ReadInt32(l);
+                bool abajo = (int)w == WM_KEYDOWN || (int)w == WM_SYSKEYDOWN;
+                if (vk == F24)
+                {
+                    if (abajo) Despues(20, Alternar);
+                    return (IntPtr)1;
+                }
+                // Se espera un poco para que el juego reciba primero el Enter.
+                if (abajo && (vk == ENTER || vk == ESC)) Despues(200, Cerrar);
+            }
+            return CallNextHookEx(IntPtr.Zero, codigo, w, l);
+        }
+
+        static void Despues(int ms, Action a)
+        {
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = ms;
+            t.Tick += delegate { t.Stop(); t.Dispose(); a(); };
+            t.Start();
+        }
+
+        static void Alternar()
+        {
+            if (Abierto()) { Cerrar(); return; }
+            Apretar(0x54, true); Apretar(0x54, false);   // T: abre el chat
+            Despues(250, WinCtrlO);
+        }
+
+        static void Cerrar()
+        {
+            if ((DateTime.UtcNow - ultimo).TotalMilliseconds < 1500 || !Abierto()) return;
+            WinCtrlO();
+        }
+
+        static void WinCtrlO()
+        {
+            ultimo = DateTime.UtcNow;
+            Apretar(0xA2, true); Apretar(0x5B, true); Apretar(0x4F, true);
+            Apretar(0x4F, false); Apretar(0x5B, false); Apretar(0xA2, false);
+        }
+
+        static void Apretar(byte vk, bool abajo)
+        {
+            uint flags = (abajo ? 0u : 2u) | (vk == 0x5B ? 1u : 0u);
+            keybd_event(vk, (byte)MapVirtualKey(vk, 0), flags, UIntPtr.Zero);
+        }
+    }
+
     static class Energia
     {
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
@@ -395,14 +468,16 @@ namespace ConectorJuegos
             servidor.Usuario = delegate { return usuarioActual; };
             servidor.Clave = delegate { return claveActual; };
             servidor.Vinculado = delegate { EnVentana(Refrescar); };
-            servidor.AbrirJuego = delegate { EnVentana(delegate { AbrirTLauncher(); }); return true; };
+            // TLauncher no se abre solo: se abre a mano cuando se quiera jugar.
+            servidor.AbrirJuego = delegate { return true; };
             if (!real) { Refrescar(); return; }
             try { servidor.Iniciar(); }
             catch (SocketException e) { Avisar("No pude abrir el puerto " + Servidor.Puerto + ": " + e.Message); }
             if (claveActual == "" && File.Exists(RutaSunshine())) Avisar("Falta un paso: tocá 'Preparar Sunshine'.");
             if (!Energia.TapaNoSuspende()) Avisar("No pude cambiar lo de la tapa. No la cierres sin revisar.");
             AbrirSunshine();
-            AbrirTLauncher();
+            AbrirTailscale();
+            Teclado.Iniciar();
             Refrescar();
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
             t.Interval = 5000;
@@ -484,6 +559,15 @@ namespace ConectorJuegos
                 Process.Start(i);
             }
             catch (Exception e) { Avisar("No pude abrir Sunshine: " + e.Message); }
+        }
+
+        static void AbrirTailscale()
+        {
+            if (Process.GetProcessesByName("tailscale-ipn").Length > 0) return;
+            string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale-ipn.exe");
+            if (!File.Exists(exe)) return;
+            try { Process.Start(exe); }
+            catch (Exception) { }
         }
 
         static string BuscarTLauncher()

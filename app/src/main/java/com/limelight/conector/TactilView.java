@@ -23,7 +23,7 @@ import java.util.Map;
 @SuppressLint("ViewConstructor")
 public class TactilView extends View {
     private static final int PALANCA = 1, CAMARA = 2, BOTON = 3;
-    private static final int IZQ = -1, DER = -3, TECLADO = -20, OCULTAR = -21, CHAT = -22;
+    private static final int IZQ = -1, DER = -3, TECLADO = -20, OCULTAR = -21;
 
     private static final class Tecla {
         final String nombre;
@@ -77,8 +77,7 @@ public class TactilView extends View {
         teclas.add(new Tecla("AGACH", 0xA0, w - u * 3.6f, h - u * 1.5f, u * .65f));
         teclas.add(new Tecla("INV", 'E', w - u * .9f, h - u * 4.6f, u * .6f));
         teclas.add(new Tecla("SOLTAR", 'Q', w - u * .9f, h - u * 6.2f, u * .6f));
-        teclas.add(new Tecla("ESC", 0x1B, u * .9f, u * .9f, u * .55f));
-        teclas.add(new Tecla("CHAT", CHAT, u * 2.3f, u * .9f, u * .55f));
+        teclas.add(new Tecla("ESC", 0x1B, u * 2.3f, u * .9f, u * .55f));
         teclas.add(new Tecla("ABC", TECLADO, u * 3.7f, u * .9f, u * .55f));
         teclas.add(new Tecla("F5", 0x74, u * 5.1f, u * .9f, u * .55f));
         teclas.add(new Tecla("VER", OCULTAR, w / 2f, u * .7f, u * .45f));
@@ -139,8 +138,7 @@ public class TactilView extends View {
                     return true;
                 }
                 dedos.put(id, d);
-                if (t.codigo == TECLADO || t.codigo == CHAT) return true;
-                if (t.codigo == 0x1B) Chat.cerrar(conn);
+                if (t.codigo == TECLADO) return true;
                 if (t.codigo == 0xA0) {
                     t.trabada = !t.trabada;
                     enviar(t.codigo, t.trabada);
@@ -190,9 +188,6 @@ public class TactilView extends View {
             direccion(new HashSet<>());
         } else if (d.tipo == BOTON) {
             if (d.tecla.codigo == TECLADO) abrirTeclado.run();
-            else if (d.tecla.codigo == CHAT) {
-                if (toque) Chat.alternar(conn);
-            }
             else if (d.tecla.codigo != 0xA0) enviar(d.tecla.codigo, false);
         } else if (toque && d.recorrido < u * .3f && System.currentTimeMillis() - d.desde < 250) {
             enviar(IZQ, true);

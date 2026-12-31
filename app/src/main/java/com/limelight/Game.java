@@ -845,6 +845,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         initTactil();
+        initBotonTeclado();
 
         //特殊按键屏幕布局
         if(prefConfig.enableKeyboard){
@@ -1092,6 +1093,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private com.limelight.conector.TactilView tactil;
 
+    private void initBotonTeclado(){
+        FrameLayout raiz = (FrameLayout) rootView;
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        float u = Math.min(Math.max(m.widthPixels, m.heightPixels) / 16f,
+                Math.min(m.widthPixels, m.heightPixels) / 9f);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams((int) (u * 1.1f), (int) (u * 1.1f),
+                Gravity.TOP | Gravity.LEFT);
+        p.leftMargin = p.topMargin = (int) (u * .35f);
+        botonTeclado = new com.limelight.conector.BotonTeclado(this, conn);
+        raiz.addView(botonTeclado, p);
+    }
+
+    private com.limelight.conector.BotonTeclado botonTeclado;
+
     private void initTactil(){
         if (!getSharedPreferences("conector", MODE_PRIVATE).getBoolean("tactil", true)
                 || controllerHandler.hasController()) {
@@ -1239,6 +1254,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     virtualController.hide();
                 }
 
+                if (botonTeclado != null) {
+                    botonTeclado.setVisibility(View.GONE);
+                }
+
                 if (keyBoardController != null && keyBoardController.shown) {
                     keyBoardController.hide(true);
                 }
@@ -1270,6 +1289,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
 
                 // Restore overlays to previous state when leaving PiP
+                if (botonTeclado != null) {
+                    botonTeclado.setVisibility(View.VISIBLE);
+                }
 
                 if (virtualController != null) {
                     virtualController.show();
