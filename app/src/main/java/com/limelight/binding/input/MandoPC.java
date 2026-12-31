@@ -51,6 +51,7 @@ public class MandoPC {
     }
 
     private final NvConnection conn;
+    private final Context contexto;
     private final SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final HashSet<Integer> apretados = new HashSet<>();
@@ -59,6 +60,7 @@ public class MandoPC {
 
     public MandoPC(Context context, NvConnection conn) {
         this.conn = conn;
+        this.contexto = context;
         this.prefs = context.getSharedPreferences("mando_pc", Context.MODE_PRIVATE);
     }
 
@@ -87,6 +89,11 @@ public class MandoPC {
         for (int codigo : ahora) {
             if (!apretados.contains(codigo)) enviar(codigo, true);
         }
+        /* Al soltar el boton del chat aparece el teclado en pantalla; el de ESC lo cierra. */
+        if (contexto instanceof com.limelight.Game) {
+            if (apretados.contains((int) 'T') && !ahora.contains((int) 'T')) teclado(true);
+            if (apretados.contains(0x1B) && !ahora.contains(0x1B)) teclado(false);
+        }
         apretados.clear();
         apretados.addAll(ahora);
 
@@ -96,6 +103,10 @@ public class MandoPC {
             moviendo = true;
             handler.post(mover);
         }
+    }
+
+    private void teclado(boolean mostrar) {
+        handler.post(() -> ((com.limelight.Game) contexto).mostrarTecladoPC(mostrar));
     }
 
     /** Suelta todo, para que no quede ninguna tecla trabada en la PC. */

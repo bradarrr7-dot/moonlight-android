@@ -1098,8 +1098,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
         FrameLayout raiz = (FrameLayout) rootView;
-        tactil = new com.limelight.conector.TactilView(this, conn, this::toggleKeyboard);
+        tactil = new com.limelight.conector.TactilView(this, conn, this::toggleKeyboard, this::mostrarTecladoPC);
         raiz.addView(tactil, raiz.indexOfChild(streamContainer) + 1, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    public void mostrarTecladoPC(boolean mostrar) {
+        boolean visible = keyBoardLayoutController != null && keyBoardLayoutController.shown;
+        if (visible != mostrar) toggleFullKeyboard();
     }
 
     private void initKeyboardController(){
