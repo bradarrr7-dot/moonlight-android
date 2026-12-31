@@ -58,7 +58,14 @@ final class Red {
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!n.isUp() || n.isLoopback()) continue;
                 for (InterfaceAddress a : n.getInterfaceAddresses()) {
-                    if (a.getBroadcast() != null) d.add(a.getBroadcast().getHostAddress());
+                    if (a.getBroadcast() == null) continue;
+                    d.add(a.getBroadcast().getHostAddress());
+                    /* Muchos routers no dejan pasar la difusión: probar también cada equipo de la red. */
+                    byte[] ip = a.getAddress().getAddress();
+                    if (ip.length != 4) continue;
+                    for (int i = 1; i < 255; i++) {
+                        d.add((ip[0] & 255) + "." + (ip[1] & 255) + "." + (ip[2] & 255) + "." + i);
+                    }
                 }
             }
         } catch (IOException ignored) {
