@@ -16,7 +16,7 @@ import java.util.HashSet;
  * Convierte el mando (Xbox, DualSense u otro) en teclado y mouse de PC.
  * Cada boton guarda un codigo en las preferencias "mando_pc": un codigo virtual de Windows,
  * o negativo para los botones del mouse (-1 izquierdo, -2 medio, -3 derecho)
- * y la rueda (-10 arriba, -11 abajo). 0 significa sin accion.
+ * la rueda (-10 arriba, -11 abajo) o -20 (chat con el teclado de Windows). 0 significa sin accion.
  */
 public class MandoPC {
     private static final int[] BOTONES = {
@@ -32,7 +32,7 @@ public class MandoPC {
 
     /* Mismo orden que NOMBRES, mas lt y rt al final. */
     private static final int[][] DE_FABRICA = {
-            {0x20, 'Q', 'F', 'E', -10, -11, 0xA2, 0xA0, 0x74, 'Q', 'T', 0x72, 0x1B, 0x09, -3, -1},
+            {0x20, 'Q', 'F', 'E', -10, -11, 0xA2, 0xA0, 0x74, 'Q', 'T', 0x72, 0x1B, -20, -3, -1},
             {0x20, 0xA2, 'R', 'E', 'Q', 'F', 0xA0, 'V', '1', '2', '3', '4', 0x1B, 0x09, -3, -1}};
 
     public static int deFabrica(int perfil, String nombre) {
@@ -51,7 +51,6 @@ public class MandoPC {
     }
 
     private final NvConnection conn;
-    private final Context contexto;
     private final SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final HashSet<Integer> apretados = new HashSet<>();
@@ -60,7 +59,7 @@ public class MandoPC {
 
     public MandoPC(Context context, NvConnection conn) {
         this.conn = conn;
-        this.contexto = context;
+        com.limelight.conector.Chat.reiniciar();
         this.prefs = context.getSharedPreferences("mando_pc", Context.MODE_PRIVATE);
     }
 
@@ -89,11 +88,6 @@ public class MandoPC {
         for (int codigo : ahora) {
             if (!apretados.contains(codigo)) enviar(codigo, true);
         }
-        /* Al soltar el boton del chat aparece el teclado en pantalla; el de ESC lo cierra. */
-        if (contexto instanceof com.limelight.Game) {
-            if (apretados.contains((int) 'T') && !ahora.contains((int) 'T')) teclado(true);
-            if (apretados.contains(0x1B) && !ahora.contains(0x1B)) teclado(false);
-        }
         apretados.clear();
         apretados.addAll(ahora);
 
@@ -103,10 +97,6 @@ public class MandoPC {
             moviendo = true;
             handler.post(mover);
         }
-    }
-
-    private void teclado(boolean mostrar) {
-        handler.post(() -> ((com.limelight.Game) contexto).mostrarTecladoPC(mostrar));
     }
 
     /** Suelta todo, para que no quede ninguna tecla trabada en la PC. */
@@ -144,6 +134,11 @@ public class MandoPC {
     };
 
     private void enviar(int codigo, boolean abajo) {
+        if (codigo == -20) {
+            if (abajo) handler.post(() -> com.limelight.conector.Chat.alternar(conn));
+            return;
+        }
+        if (codigo == 0x1B && abajo) handler.post(() -> com.limelight.conector.Chat.cerrar(conn));
         if (codigo == -10 || codigo == -11) {
             if (abajo) conn.sendMouseScroll((byte) (codigo == -10 ? 1 : -1));
         } else if (codigo < 0) {

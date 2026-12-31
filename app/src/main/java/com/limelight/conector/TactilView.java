@@ -23,7 +23,7 @@ import java.util.Map;
 @SuppressLint("ViewConstructor")
 public class TactilView extends View {
     private static final int PALANCA = 1, CAMARA = 2, BOTON = 3;
-    private static final int IZQ = -1, DER = -3, TECLADO = -20, OCULTAR = -21;
+    private static final int IZQ = -1, DER = -3, TECLADO = -20, OCULTAR = -21, CHAT = -22;
 
     private static final class Tecla {
         final String nombre;
@@ -49,19 +49,16 @@ public class TactilView extends View {
 
     private final NvConnection conn;
     private final Runnable abrirTeclado;
-    private final java.util.function.Consumer<Boolean> tecladoPC;
     private final List<Tecla> teclas = new ArrayList<>();
     private final Map<Integer, Dedo> dedos = new HashMap<>();
     private final HashSet<Integer> movimiento = new HashSet<>();
     private float u, cx, cy, radio, px, py, restoX, restoY;
     private boolean oculto;
 
-    public TactilView(Context c, NvConnection conn, Runnable abrirTeclado,
-                      java.util.function.Consumer<Boolean> tecladoPC) {
+    public TactilView(Context c, NvConnection conn, Runnable abrirTeclado) {
         super(c);
         this.conn = conn;
         this.abrirTeclado = abrirTeclado;
-        this.tecladoPC = tecladoPC;
     }
 
     @Override
@@ -81,11 +78,9 @@ public class TactilView extends View {
         teclas.add(new Tecla("INV", 'E', w - u * .9f, h - u * 4.6f, u * .6f));
         teclas.add(new Tecla("SOLTAR", 'Q', w - u * .9f, h - u * 6.2f, u * .6f));
         teclas.add(new Tecla("ESC", 0x1B, u * .9f, u * .9f, u * .55f));
-        teclas.add(new Tecla("CHAT", 'T', u * 2.3f, u * .9f, u * .55f));
+        teclas.add(new Tecla("CHAT", CHAT, u * 2.3f, u * .9f, u * .55f));
         teclas.add(new Tecla("ABC", TECLADO, u * 3.7f, u * .9f, u * .55f));
         teclas.add(new Tecla("F5", 0x74, u * 5.1f, u * .9f, u * .55f));
-        /* TAB muestra la lista de jugadores mientras queda apretado: un toque la deja fija. */
-        teclas.add(new Tecla("JUGADORES", 0x09, u * 6.5f, u * .9f, u * .55f));
         teclas.add(new Tecla("VER", OCULTAR, w / 2f, u * .7f, u * .45f));
         for (int i = 0; i < 9; i++) {
             teclas.add(new Tecla(String.valueOf(i + 1), '1' + i, w / 2f + (i - 4) * u * .82f, h - u * .55f, u * .4f));
@@ -144,8 +139,9 @@ public class TactilView extends View {
                     return true;
                 }
                 dedos.put(id, d);
-                if (t.codigo == TECLADO) return true;
-                if (t.codigo == 0xA0 || t.codigo == 0x09) {
+                if (t.codigo == TECLADO || t.codigo == CHAT) return true;
+                if (t.codigo == 0x1B) Chat.cerrar(conn);
+                if (t.codigo == 0xA0) {
                     t.trabada = !t.trabada;
                     enviar(t.codigo, t.trabada);
                 } else {
@@ -194,12 +190,10 @@ public class TactilView extends View {
             direccion(new HashSet<>());
         } else if (d.tipo == BOTON) {
             if (d.tecla.codigo == TECLADO) abrirTeclado.run();
-            else if (d.tecla.codigo != 0xA0 && d.tecla.codigo != 0x09) {
-                enviar(d.tecla.codigo, false);
-                /* CHAT abre el chat y el teclado en pantalla; ESC los cierra. */
-                if (toque && d.tecla.codigo == 'T') tecladoPC.accept(true);
-                if (toque && d.tecla.codigo == 0x1B) tecladoPC.accept(false);
+            else if (d.tecla.codigo == CHAT) {
+                if (toque) Chat.alternar(conn);
             }
+            else if (d.tecla.codigo != 0xA0) enviar(d.tecla.codigo, false);
         } else if (toque && d.recorrido < u * .3f && System.currentTimeMillis() - d.desde < 250) {
             enviar(IZQ, true);
             postDelayed(() -> enviar(IZQ, false), 40);

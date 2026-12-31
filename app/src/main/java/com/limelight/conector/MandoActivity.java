@@ -20,8 +20,8 @@ public class MandoActivity extends Activity {
 
     static {
         StringBuilder n = new StringBuilder("Nada;Clic izquierdo;Clic derecho;Clic medio;Rueda arriba;Rueda abajo;"
-                + "Espacio;Shift;Ctrl;Alt;Enter;Esc;Tab;F1;F3;F5");
-        int[] fijos = {0, -1, -3, -2, -10, -11, 0x20, 0xA0, 0xA2, 0xA4, 0x0D, 0x1B, 0x09, 0x70, 0x72, 0x74};
+                + "Espacio;Shift;Ctrl;Alt;Enter;Esc;Tab;F1;F3;F5;Chat con teclado de Windows");
+        int[] fijos = {0, -1, -3, -2, -10, -11, 0x20, 0xA0, 0xA2, 0xA4, 0x0D, 0x1B, 0x09, 0x70, 0x72, 0x74, -20};
         int[] todos = new int[fijos.length + 36];
         System.arraycopy(fijos, 0, todos, 0, fijos.length);
         int i = fijos.length;
