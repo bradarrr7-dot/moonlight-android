@@ -6,9 +6,35 @@ on:
 permissions:
   contents: write
 jobs:
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar la app de PC
+        working-directory: pc
+        run: >
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe
+          /out:ConectorJuegos.exe /win32icon:icono.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll
+          /r:System.Web.Extensions.dll /r:System.Security.dll ConectorPC.cs
+      - name: Probar el protocolo y sacar una captura
+        working-directory: pc
+        run: |
+          $p = Start-Process .\ConectorJuegos.exe -ArgumentList '--prueba' -Wait -PassThru -NoNewWindow -RedirectStandardOutput prueba.txt
+          Get-Content prueba.txt
+          Start-Process .\ConectorJuegos.exe -ArgumentList '--captura','pc.png' -Wait
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc
+          path: |
+            pc/ConectorJuegos.exe
+            pc/pc.png
+            pc/prueba.txt
   apk:
+    needs: pc
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,14 +55,33 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.0.12077973" > /dev/null
       - name: Compilar
         run: ./gradlew assembleNonRoot_gameDebug --no-daemon --stacktrace
-      - name: Publicar APK en la rama apk
+      - name: Habilitar KVM para el emulador
         run: |
-          mkdir salida
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Probar en un emulador y sacar capturas
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          script: bash pc/capturas.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc
+          path: pc-salida
+      - name: Publicar en la rama apk
+        run: |
+          mkdir -p salida
           cp app/build/outputs/apk/nonRoot_game/debug/*arm64-v8a*.apk salida/ConectorJuegos.apk
+          cp pc-salida/* salida/
+          cp capturas/* salida/ || true
           cd salida
           git init -q -b apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ConectorJuegos.apk
-          git commit -qm "APK de ${GITHUB_SHA::7}"
+          git add .
+          git commit -qm "Compilacion de ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" apk

@@ -844,6 +844,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
+        initTactil();
+
         //特殊按键屏幕布局
         if(prefConfig.enableKeyboard){
             initKeyboardController();
@@ -1086,6 +1088,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             });
         }
+    }
+
+    private com.limelight.conector.TactilView tactil;
+
+    private void initTactil(){
+        if (!getSharedPreferences("conector", MODE_PRIVATE).getBoolean("tactil", true)
+                || controllerHandler.hasController()) {
+            return;
+        }
+        FrameLayout raiz = (FrameLayout) rootView;
+        tactil = new com.limelight.conector.TactilView(this, conn, this::toggleKeyboard);
+        raiz.addView(tactil, raiz.indexOfChild(streamContainer) + 1, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private void initKeyboardController(){
@@ -1763,6 +1777,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
+
+        if (tactil != null) {
+            tactil.soltarTodo();
+        }
 
         if (virtualController != null) {
             virtualController.hide();

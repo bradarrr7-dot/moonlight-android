@@ -26,9 +26,29 @@ public class MandoPC {
             ControllerPacket.PLAY_FLAG, ControllerPacket.BACK_FLAG};
     private static final String[] NOMBRES = {"a", "b", "x", "y", "lb", "rb", "ls", "rs",
             "arriba", "abajo", "izquierda", "derecha", "start", "select"};
-    /* Perfil Minecraft Java. */
-    private static final int[] DE_FABRICA = {0x20, 'Q', 'F', 'E', -10, -11, 0xA2, 0xA0,
-            0x74, 'Q', 'T', 0x72, 0x1B, 0x09};
+
+    public static final String[] PERFILES = {"MINECRAFT", "OTROS JUEGOS", "PERSONAL", "MANDO NORMAL"};
+    public static final int SIN_CONVERTIR = 3;
+
+    /* Mismo orden que NOMBRES, mas lt y rt al final. */
+    private static final int[][] DE_FABRICA = {
+            {0x20, 'Q', 'F', 'E', -10, -11, 0xA2, 0xA0, 0x74, 'Q', 'T', 0x72, 0x1B, 0x09, -3, -1},
+            {0x20, 0xA2, 'R', 'E', 'Q', 'F', 0xA0, 'V', '1', '2', '3', '4', 0x1B, 0x09, -3, -1}};
+
+    public static int deFabrica(int perfil, String nombre) {
+        int[] fila = DE_FABRICA[perfil == 1 ? 1 : 0];
+        if (nombre.equals("lt")) return fila[14];
+        if (nombre.equals("rt")) return fila[15];
+        for (int i = 0; i < NOMBRES.length; i++) {
+            if (NOMBRES[i].equals(nombre)) return fila[i];
+        }
+        return 0;
+    }
+
+    private int codigo(String nombre) {
+        int perfil = prefs.getInt("perfil", 0);
+        return prefs.getInt("p" + perfil + "_" + nombre, deFabrica(perfil, nombre));
+    }
 
     private final NvConnection conn;
     private final SharedPreferences prefs;
@@ -43,18 +63,18 @@ public class MandoPC {
     }
 
     public boolean activo() {
-        return prefs.getBoolean("activo", true);
+        return prefs.getInt("perfil", 0) != SIN_CONVERTIR;
     }
 
     public synchronized void aplicar(int mapa, int gatilloIzq, int gatilloDer, short lx, short ly, short rx, short ry) {
         HashSet<Integer> ahora = new HashSet<>();
         for (int i = 0; i < BOTONES.length; i++) {
             if ((mapa & BOTONES[i]) != 0) {
-                ahora.add(prefs.getInt(NOMBRES[i], DE_FABRICA[i]));
+                ahora.add(codigo(NOMBRES[i]));
             }
         }
-        if (gatilloIzq > 60) ahora.add(prefs.getInt("lt", -3));
-        if (gatilloDer > 60) ahora.add(prefs.getInt("rt", -1));
+        if (gatilloIzq > 60) ahora.add(codigo("lt"));
+        if (gatilloDer > 60) ahora.add(codigo("rt"));
         if (ly > 12000) ahora.add((int) 'W');
         if (ly < -12000) ahora.add((int) 'S');
         if (lx < -12000) ahora.add((int) 'A');
