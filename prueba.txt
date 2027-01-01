@@ -1,0 +1,11 @@
+BIEN código malo
+BIEN código bueno
+  aviso: Celular conectado desde 127.0.0.1
+BIEN token falso
+BIEN jugar
+  aviso: Falta tocar 'Preparar Sunshine' en la app de PC.
+BIEN PIN sin clave de Sunshine
+  aviso: Muchos intentos: código cambiado.
+BIEN cambia el código tras 5 fallos
+BIEN clave cifrada
+  tapa en este equipo: se pudo cambiar (8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|1|1)
