@@ -477,6 +477,7 @@ namespace ConectorJuegos
             if (!Energia.TapaNoSuspende()) Avisar("No pude cambiar lo de la tapa. No la cierres sin revisar.");
             AbrirSunshine();
             AbrirTailscale();
+            ConectarTailscale();
             Teclado.Iniciar();
             Refrescar();
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
@@ -568,6 +569,62 @@ namespace ConectorJuegos
             if (!File.Exists(exe)) return;
             try { Process.Start(exe); }
             catch (Exception) { }
+        }
+
+        // Conecta Tailscale; si no hay sesion, abre el navegador en la pagina de inicio de sesion.
+        void ConectarTailscale()
+        {
+            string cli = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe");
+            if (!File.Exists(cli)) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    Thread.Sleep(3000);   // que el servicio termine de arrancar
+                    string estado = Consola(cli, "status");
+                    if (estado.IndexOf("Logged out", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        Consola(cli, "up");
+                        return;
+                    }
+                    Avisar("Tailscale sin sesion: inicia sesion en el navegador.");
+                    ProcessStartInfo i = new ProcessStartInfo(cli, "login");
+                    i.UseShellExecute = false;
+                    i.CreateNoWindow = true;
+                    i.RedirectStandardError = true;
+                    i.RedirectStandardOutput = true;
+                    Process p = Process.Start(i);
+                    bool abierto = false;
+                    DataReceivedEventHandler leer = delegate (object o, DataReceivedEventArgs e)
+                    {
+                        string l = e.Data == null ? "" : e.Data.Trim();
+                        if (!abierto && l.StartsWith("https://login.tailscale.com/"))
+                        {
+                            abierto = true;
+                            Process.Start(l);
+                        }
+                    };
+                    p.ErrorDataReceived += leer;
+                    p.OutputDataReceived += leer;
+                    p.BeginErrorReadLine();
+                    p.BeginOutputReadLine();
+                }
+                catch (Exception e) { Avisar("Tailscale: " + e.Message); }
+            });
+        }
+
+        static string Consola(string exe, string args)
+        {
+            ProcessStartInfo i = new ProcessStartInfo(exe, args);
+            i.UseShellExecute = false;
+            i.CreateNoWindow = true;
+            i.RedirectStandardOutput = true;
+            using (Process p = Process.Start(i))
+            {
+                System.Threading.Tasks.Task<string> salida = p.StandardOutput.ReadToEndAsync();
+                if (!p.WaitForExit(15000)) { p.Kill(); return ""; }
+                return salida.Result;
+            }
         }
 
         static string BuscarTLauncher()

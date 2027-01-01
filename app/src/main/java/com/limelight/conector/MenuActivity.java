@@ -109,6 +109,7 @@ public class MenuActivity extends Activity {
         Pixel.agregar(columna, new Pixel.Titulo(this, "JUEGOS", 4, 0xFF7FD46B));
         estado = new Pixel.Titulo(this, "", 1, 0xFFFFFF55);
         Pixel.agregar(columna, estado);
+        activarTailscale();
         Pixel.agregar(columna, new Pixel.Boton(this, "JUGAR", this::jugar));
         Pixel.agregar(columna, new Pixel.Boton(this, "VINCULAR PC", this::pedirCodigo));
         Pixel.agregar(columna, new Pixel.Boton(this, "DIRECCION DE AFUERA", this::pedirDireccion));
@@ -283,7 +284,15 @@ public class MenuActivity extends Activity {
                 binder.getUniqueId(), pc.serverCert, PlatformBinding.getCryptoProvider(this));
     }
 
+    /** Pide a la app de Tailscale que se conecte (ya tiene que tener la sesion iniciada). */
+    private void activarTailscale() {
+        android.content.Intent i = new android.content.Intent("com.tailscale.ipn.CONNECT_VPN");
+        i.setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver");
+        sendBroadcast(i);
+    }
+
     private void jugar() {
+        activarTailscale();
         if (!prefs.contains("uuid")) {
             avisar("Primero vinculá la PC.");
             return;

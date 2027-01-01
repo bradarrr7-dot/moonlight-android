@@ -43,6 +43,10 @@
         android:name="android.hardware.type.pc"
         android:required="false"/>
 
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
+
     <application
         android:name=".ArtemisApplication"
         android:allowBackup="true"
