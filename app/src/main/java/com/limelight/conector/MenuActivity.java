@@ -126,6 +126,9 @@ public class MenuActivity extends Activity {
                 () -> startActivity(new Intent(this, StreamSettings.class))));
         Pixel.agregar(columna, new Pixel.Boton(this, "MODO AVANZADO",
                 () -> startActivity(new Intent(this, PcView.class))));
+        recientes = new android.widget.LinearLayout(this);
+        recientes.setOrientation(android.widget.LinearLayout.VERTICAL);
+        columna.addView(recientes, new android.widget.LinearLayout.LayoutParams(-1, -2));
         refrescar();
     }
 
@@ -133,6 +136,57 @@ public class MenuActivity extends Activity {
         botonTactil.setTexto("TACTIL: " + (prefs.getBoolean("tactil", true) ? "SI" : "NO"));
         String pc = prefs.getString("nombre", null);
         decir(pc == null ? "SIN PC VINCULADA" : "PC: " + pc);
+        recordar();
+        mostrarRecientes();
+    }
+
+    private static final String[] DATOS_PC = {"uuid", "token", "nombre", "lan", "ts"};
+    private android.widget.LinearLayout recientes;
+
+    private org.json.JSONArray listaRecientes() {
+        try {
+            return new org.json.JSONArray(prefs.getString("recientes", "[]"));
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    /** Pone la PC actual primera en la lista de recientes (como mucho 5). */
+    private void recordar() {
+        if (!prefs.contains("uuid")) return;
+        try {
+            org.json.JSONObject actual = new org.json.JSONObject();
+            for (String k : DATOS_PC) actual.put(k, prefs.getString(k, "-"));
+            org.json.JSONArray antes = listaRecientes(), ahora = new org.json.JSONArray().put(actual);
+            for (int i = 0; i < antes.length() && ahora.length() < 5; i++) {
+                org.json.JSONObject o = antes.getJSONObject(i);
+                if (!o.optString("uuid").equals(actual.optString("uuid"))) ahora.put(o);
+            }
+            prefs.edit().putString("recientes", ahora.toString()).apply();
+        } catch (org.json.JSONException ignorado) {
+        }
+    }
+
+    private void mostrarRecientes() {
+        if (recientes == null) return;
+        recientes.removeAllViews();
+        org.json.JSONArray lista = listaRecientes();
+        if (lista.length() == 0) return;
+        Pixel.agregar(recientes, new Pixel.Titulo(this, "COMPUS RECIENTES", 1, 0xFFD8D8D8));
+        for (int i = 0; i < lista.length(); i++) {
+            org.json.JSONObject o = lista.optJSONObject(i);
+            if (o == null) continue;
+            String nombre = o.optString("nombre");
+            if (o.optString("uuid").equals(prefs.getString("uuid", ""))) nombre = "> " + nombre;
+            Pixel.agregar(recientes, new Pixel.Boton(this, nombre, () -> {
+                if (ocupado) return;
+                android.content.SharedPreferences.Editor e = prefs.edit();
+                for (String k : DATOS_PC) e.putString(k, o.optString(k, "-"));
+                e.apply();
+                refrescar();
+                jugar();
+            }));
+        }
     }
 
     private void decir(String texto) {
